@@ -1,15 +1,15 @@
 <!-- Title -->
 <div class="subpanel-title-row">
     <p style="margin-bottom:0;"><b style="font-size:large;">{{cswRecord.name}}</b></p>
-    @if (showRecordAddButton) {
-    <button class="btn btn-sm btn-success" type="button" title="Click to add this resource only" (click)="addLayerForRecord()">
+    @if (showAddButton()) {
+    <button class="btn btn-sm btn-success" type="button" title="Click to add this resource only" [disabled]="isLayerAdded(layer)" (click)="addLayerForRecord()">
         <i class="fa fa-plus-circle" aria-hidden="true"></i>&nbsp;Add
     </button>
     }
 </div>
 
 <!-- Preview -->
-@if (wmsUrl!==undefined) {
+@if (wmsUrl !== undefined) {
 <div>
     <b>WMS Preview:</b>
     <div style="position:relative; height:200px; margin:0.5rem 0;">

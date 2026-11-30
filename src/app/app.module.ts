@@ -28,7 +28,6 @@ import { NVCLBoreholeAnalyticComponent } from './modalwindow/layeranalytic/nvcl/
 import { RemanentAnomaliesComponent } from './modalwindow/querier/customanalytic/RemanentAnomalies/remanentanomalies.component';
 import { DynamicAnalyticComponent } from './modalwindow/querier/dynamic.analytic.component';
 import { NVCLDatasetListComponent, NVCLDatasetListDialogComponent } from './modalwindow/querier/customanalytic/nvcl/nvcl.datasetlist.component';
-import { TIMAComponent } from './modalwindow/querier/customanalytic/tima/tima.component';
 import { CsMapSplitComponent } from './cesium-map/csmap.split.component';
 import { CsMapZoomComponent } from './cesium-map/csmap.zoom.component';
 import { NgbdModalStatusReportComponent } from './toppanel/renderstatus/renderstatus.component';
@@ -57,7 +56,6 @@ import { DragDropModule } from '@angular/cdk/drag-drop';
 import { CdkTableModule } from '@angular/cdk/table';
 
 import { DisclaimerModalComponent } from './modalwindow/disclaimer/disclaimer.modal.component';
-import { PortalDetailsPanelComponent } from './menupanel/portal-details-panel/portal-details-panel.component';
 
 // Portal Core UI Library
 import { PortalCoreModule } from './lib/portal-core-ui/portal-core.module';
@@ -119,6 +117,7 @@ import { AuthErrorHandlerInterceptor } from './interceptors/auth-error.intercept
 import { ROIModule } from './modalwindow/roi/roi.modal.modules';
 import { ToolbarComponent } from './menupanel/toolbar/toolbar.component';
 import { DownloadAuScopeCatModalComponent } from './modalwindow/download-auscopecat/download-auscopecat.modal.component';
+import { ScrollingModule } from "@angular/cdk/scrolling";
 
 PlotlyModule.plotlyjs = PlotlyJS;
 
@@ -148,7 +147,6 @@ PlotlyModule.plotlyjs = PlotlyJS;
         DynamicAnalyticComponent,
         NVCLDatasetListComponent,
         NVCLDatasetListDialogComponent,
-        TIMAComponent,
         RemanentAnomaliesComponent,
         LayerAnalyticModalComponent,
         DynamicLayerAnalyticComponent,
@@ -160,7 +158,6 @@ PlotlyModule.plotlyjs = PlotlyJS;
         GraceGraphModalComponent,
         GraceLegendComponent,
         DisclaimerModalComponent,
-        PortalDetailsPanelComponent,
         MSCLComponent,
         MSCLAnalyticComponent,
         HelpMenuComponent,
@@ -182,39 +179,40 @@ PlotlyModule.plotlyjs = PlotlyJS;
                  }
     ],
     imports: [
-        PortalCoreModule.forRoot(environment, config),
-        AppRoutingModule,
-        PortalCorePipesModule,
-        ClipboardModule,
-        NgSelectModule,
-        CdkTableModule,
-        MatAutocompleteModule,
-        MatButtonModule,
-        MatCardModule,
-        MatDialogModule,
-        MatIconModule,
-        MatInputModule,
-        MatMenuModule,
-        MatPaginatorModule,
-        MatProgressBarModule,
-        MatRadioModule,
-        MatSliderModule,
-        MatTooltipModule,
-        MatTreeModule,
-        NgxChartsModule,
-        NgxColorsModule,
-        BrowserAnimationsModule,
-        CommonModule,
-        PlotlyModule,
-        AngularCesiumModule.forRoot(),
-        AngularCesiumWidgetsModule,
-        FormsModule,
-        ReactiveFormsModule,
-        BrowserModule,
-        DragDropModule,
-        ROIModule,
-        DownloadAuScopeCatModalComponent
-    ],
+    PortalCoreModule.forRoot(environment, config),
+    AppRoutingModule,
+    PortalCorePipesModule,
+    ClipboardModule,
+    NgSelectModule,
+    CdkTableModule,
+    MatAutocompleteModule,
+    MatButtonModule,
+    MatCardModule,
+    MatDialogModule,
+    MatIconModule,
+    MatInputModule,
+    MatMenuModule,
+    MatPaginatorModule,
+    MatProgressBarModule,
+    MatRadioModule,
+    MatSliderModule,
+    MatTooltipModule,
+    MatTreeModule,
+    NgxChartsModule,
+    NgxColorsModule,
+    BrowserAnimationsModule,
+    CommonModule,
+    PlotlyModule,
+    AngularCesiumModule.forRoot(),
+    AngularCesiumWidgetsModule,
+    FormsModule,
+    ReactiveFormsModule,
+    BrowserModule,
+    DragDropModule,
+    ROIModule,
+    DownloadAuScopeCatModalComponent,
+    ScrollingModule
+],
     bootstrap: [
         AppComponent
     ]

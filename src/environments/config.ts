@@ -30,9 +30,7 @@ export const config = {
   // Layers that support downloads of an area bounded by a polygon
   polygonSupportedLayer: [
     'mineral-tenements',
-    'tima-geosample',
     'nvcl-v2-borehole',
-    'tima-shrimp-geosample',
     'erl-mineview',
     'erl-mineraloccurrenceview',
     'erl-commodityresourceview'
@@ -45,10 +43,11 @@ export const config = {
   //
   // (Set 'downloadAreaMaxSize' to Number.MAX_SAFE_INTEGER to disable area download limits)
   wcsSupportedLayer: {
-    'regolith-depth-layer': {
-      downloadAreaMaxSize: Number.MAX_SAFE_INTEGER,
-      maxImageSize: 1024
-    },
+    // AUS-4737 - reinstate once the WCS service for regolith-depth-layer is fixed
+    //'regolith-depth-layer': {
+    //  downloadAreaMaxSize: Number.MAX_SAFE_INTEGER,
+    //  maxImageSize: 1024
+    //},
     'aster-aloh': {
       downloadAreaMaxSize: Number.MAX_SAFE_INTEGER,
       maxImageSize: 4096
@@ -244,8 +243,6 @@ export const config = {
     'erml-mine',
     'erml-mineraloccurrence',
     'mineral-tenements',
-    'tima-geosample',
-    'tima-shrimp-geosample',
     'mineral-occ-view',
     'gsv-geological-unit-250k-',
     'gsv-geological-unit-contact-250k-',
@@ -281,7 +278,6 @@ export const config = {
     '500k_geol_4326',
     'bulkdensitypoint_4326',
     'waroxi_wa_4326_bed',
-    'sa-geochronology',
     'sa-field-observation-sites',
     'sa-surface-geology-7m',
     'sa-downhole-geochem-zinc',
@@ -322,6 +318,7 @@ export const config = {
     'nsw-titles-ancilliary-mining-areas',
     'nsw-titles-granted',
     'nsw-titles-historic',
+    'ntd_register_nat',
     'geop-tern-radi-pota',
     'geophysics-isostatic-bouger-gravity',
     'geop-isos-grav-over-tmi-rtp-tilt',
@@ -344,7 +341,14 @@ export const config = {
     'grav-base-stat-of-tasm-min-reso-tasm',
     'strategic-prospectivity-zones',
     'land-poly-of-tasm-min-reso-tasm',
-    'bore-trac-of-tasm-min-reso-tasm'
+    'bore-trac-of-tasm-min-reso-tasm',
+    'mrt-document-index',
+    'Tas-Statewide-Map-Index',
+    'Tas-250000-Geology-Map-Index',
+    'Tas-25000-Geology-Map-Index',
+    'Tas-50000-Geology-Map-Index',
+    'Tas-Published-3D-Model',
+    'grace-mascons'
   ],
   // Layers that require a JSON response for WMS GetFeature requests
   wmsGetFeatureJSON: [
@@ -367,8 +371,6 @@ export const config = {
     'nvcl-v2-borehole',
     'nvcl-borehole',
     'mineral-tenements',
-    'tima-geosample',
-    'tima-shrimp-geosample',
     'mscl-borehole',
     'mscl-gssa-borehole',
     'sf0-borehole-nvcl'
@@ -436,13 +438,6 @@ export const config = {
     },
     'remanent-anomalies-EMAG': {
         serviceName: 'RemanentAnomaliesStyleService'
-    },
-    // Add generic style service for layers that previously used doGenericFilterStyle.do
-    'tima-geosample': {
-      serviceName: 'GenericStyleService',
-    },
-    'tima-shrimp-geosample': {
-      serviceName: 'GenericStyleService',
     },
     'igsn-sample': {
       serviceName: 'GenericStyleService',

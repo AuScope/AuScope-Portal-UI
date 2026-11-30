@@ -5,10 +5,10 @@ import { ManageStateService } from '../../lib/portal-core-ui/service/permanentli
 import { AdvancedComponentService } from './advanced-component.service';
 import { LegendUiService } from '../legend/legend-ui.service';
 import { UILayerModelService } from './uilayer-model.service';
-import { environment } from 'environments/environment';
-import * as _ from 'lodash';
-import * as $ from 'jquery';
-import { SidebarService } from 'app/portal/sidebar.service';
+import { environment } from '../../../environments/environment';
+import _ from 'lodash';
+import { SidebarService } from '../../portal/sidebar.service';
+import { BehaviorSubject, Observable, Subject } from 'rxjs';
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-function-type
 declare let rudderanalytics: any;
@@ -18,6 +18,9 @@ declare let rudderanalytics: any;
  */
 @Injectable()
 export class LayerManagerService {
+  layerLoaded() {
+    throw new Error('Method not implemented.');
+  }
   private csMapService = inject(CsMapService);
   private manageStateService = inject(ManageStateService);
   private uiLayerModelService = inject(UILayerModelService);
@@ -25,8 +28,27 @@ export class LayerManagerService {
   private legendUiService = inject(LegendUiService);
   private sidebarService = inject(SidebarService);
 
+  public isLayerLoaded: BehaviorSubject<boolean>; // observable used in custompanel
+  /**
+   * returns the observable of the "isLayerLoaded" variable
+   */
+  getLayerLoaded(): Observable<boolean> {
+    return this.isLayerLoaded.asObservable();
+  }
+  /**
+   * sets the state of the "isLayerLoaded" variable
+   */
+  setLayerLoaded(state: boolean): void {
+    this.isLayerLoaded.next(state);
+  }
 
-  filterList = []; // an array of all active layers - object = {layer, filterState }
+  layerStatusChanged$ = new Subject<string>(); 
+
+  constructor() {
+    this.isLayerLoaded = new BehaviorSubject<boolean>(false);
+  }
+
+  filterList: any[] = []; // an array of all active layers - object = {layer, filterState }
 
   /**
    * returns a boolean for whether a layer has filters; from the array filerList
@@ -48,7 +70,7 @@ export class LayerManagerService {
    * sets the state of "hasFilters" variable for the given layer in the array filterList
    */
   setFilters(layerId: string, filterState: boolean): void {
-    const objIndex = this.filterList.findIndex(obj => obj.layer == layerId);
+    const objIndex = this.filterList.findIndex((obj: any) => obj.layer == layerId);
     if (objIndex >= 0) {
       this.filterList[objIndex].hasFilters = filterState;
     } else {
@@ -83,14 +105,14 @@ export class LayerManagerService {
    * TODO: FilterPanel is only place bounding box filter can currently be set, better to shift flag to FilterService
    * and apply here when it's needed to adding from SearchPanel etc. will apply filter as well
    */
-  public addLayer(layer: LayerModel, optionalFilters: Array<object>, layerFilterCollection: any, layerTime: Date) {
+  public addLayer(layer: LayerModel, optionalFilters: Array<object>, layerFilterCollection: any, layerTime: Date | undefined) {
     if (environment.rudderStackWriteKey && typeof rudderanalytics !== 'undefined') {
       rudderanalytics.track('Addlayer', {
         event_category: 'Addlayer',
         event_action: 'AddLayer:' + layer.id
       });
     }
-    const param = {
+    const param: any = {
       optionalFilters: _.cloneDeep(optionalFilters)
     };
 
@@ -104,11 +126,11 @@ export class LayerManagerService {
     if (advancedFilter) {
       advancedFilterParams = advancedFilter.getAdvancedParams();
       // Append any call parameters the AdvancedFilter may add
-      Object.assign(param, advancedFilter.getCallParams());
+      Object.assign(param, advancedFilter.getCallParams?.() ?? {});
     }
 
     // Remove filters without values from parameter list
-    param.optionalFilters = param.optionalFilters.filter(f => this.filterHasValue(f));
+    param.optionalFilters = param.optionalFilters.filter((f: any) => this.filterHasValue(f));
     for (const optFilter of param.optionalFilters) {
       if (optFilter['options']) {
         optFilter['options'] = [];
@@ -120,7 +142,7 @@ export class LayerManagerService {
 
     // Transfer mandatory filters from the 'layerFilterCollection' input to the 'layer' object
     if (layer?.filterCollection?.mandatoryFilters &&
-        layerFilterCollection?.mandatoryFilters) {
+      layerFilterCollection?.mandatoryFilters) {
       for (const layerFilt of layer.filterCollection.mandatoryFilters) {
         for (const mandFilt of layerFilterCollection.mandatoryFilters) {
           if (layerFilt.label === mandFilt.label) {
@@ -132,7 +154,9 @@ export class LayerManagerService {
     }
 
     // Add layer to map in Cesium
-    this.csMapService.addLayer(layer, param);
+    if (!this.csMapService.addLayer(layer, param)) {
+      return;
+    }
 
     // Update the optional filter display
     this.csMapService.updateFilterDisplay(layer.id, optionalFilters);
@@ -147,8 +171,9 @@ export class LayerManagerService {
     );
 
     // If on a small screen, when a new layer is added, roll up the sidebar to expose the map */
-    if ($('#sidebar-toggle-btn').css('display') !== 'none') {
-      $('#sidebar-toggle-btn').click();
+    const sidebarToggleBtn = document.getElementById('sidebar-toggle-btn');
+    if (sidebarToggleBtn && getComputedStyle(sidebarToggleBtn).display !== 'none') {
+      sidebarToggleBtn.click();
     }
 
     // Add any advanced map components defined in refs.ts
@@ -156,6 +181,8 @@ export class LayerManagerService {
 
     // Open sidebar if closed
     this.sidebarService.setOpenState(true);
+
+    this.setLayerLoaded(true); // indicate that the layer is now loaded (observable)
   }
 
   /**
@@ -179,6 +206,11 @@ export class LayerManagerService {
     if (this.csMapService.getLayerModelList().length === 0) {
       this.sidebarService.setOpenState(false);
     }
+
+    // Broadcast the name of the layer that just got removed
+    if (layer?.name) {
+      this.layerStatusChanged$.next(layer.name);
+    }
   }
 
   /**
@@ -187,7 +219,7 @@ export class LayerManagerService {
    * @param filter the filter to test
    * @returns true if the filter contains a valid value
    */
-  private filterHasValue(filter: object): boolean {
+  private filterHasValue(filter: any): boolean {
     let hasValue = false;
     if (filter['type'] === 'OPTIONAL.PROVIDER') {
       for (const provider in filter['value']) {

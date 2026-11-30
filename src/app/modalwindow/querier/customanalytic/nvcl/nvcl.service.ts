@@ -1,5 +1,5 @@
 
-import { throwError as observableThrowError, Observable, BehaviorSubject } from 'rxjs';
+import { throwError as observableThrowError, Observable, BehaviorSubject, of } from 'rxjs';
 
 import { LOCAL_STORAGE, StorageService } from 'ngx-webstorage-service';
 import { catchError, map, mergeMap } from 'rxjs/operators';
@@ -64,7 +64,7 @@ export class NVCLService {
     httpParams = httpParams.append('holeIdentifier', holeIdentifier.replace('gsml.borehole.', ''));
     return this.http.get(environment.portalBaseUrl + 'getNVCLDatasets.do', {
       params: httpParams
-    }).pipe(map(response => {
+    }).pipe(map((response: any) => {
       if (response['success'] === true) {
         return response['data'];
       } else {
@@ -86,7 +86,7 @@ export class NVCLService {
     httpParams = httpParams.append('mosaicService', 'true');
     return this.http.get(environment.portalBaseUrl + 'getNVCL2_0_Logs.do', {
       params: httpParams
-    }).pipe(map(response => {
+    }).pipe(map((response: any) => {
       if (response['success'] === true) {
         return response['data'];
       } else {
@@ -106,7 +106,7 @@ export class NVCLService {
     httpParams = httpParams.append('datasetId', datasetId);
     return this.http.get(environment.portalBaseUrl + 'getNVCLLogs.do', {
       params: httpParams
-    }).pipe(map(response => {
+    }).pipe(map((response: any) => {
       if (response['success'] === true) {
         return response['data'];
       } else {
@@ -175,13 +175,13 @@ export class NVCLService {
   }
 
 
-  public getLogDefinition(logName): Observable<any> {
+  public getLogDefinition(logName: string): Observable<any> {
     let httpParams = new HttpParams();
     httpParams = httpParams.append('repository', 'nvcl-scalars');
     httpParams = httpParams.append('label', logName);
     return this.http.get(environment.portalBaseUrl + 'getScalar.do', {
       params: httpParams
-    }).pipe(map(response => {
+    }).pipe(map((response: any) => {
       if (response['success'] === true) {
         return response['data'];
       } else {
@@ -225,18 +225,20 @@ export class NVCLService {
         }
         return url
       }
-    })).pipe(mergeMap(url => {
-      return this.http.head(url).pipe(map(_response => {
-        return url;
-      },() => {
-        url ="";
-        return url;
-      }));
+    })).pipe(mergeMap((url: any) => {
+      // No cache URL for this dataset (service unavailable or no matching endpoint),
+      // so don't send a HEAD request to "undefined" or "" (both resolve against the app origin)
+      if (!url) {
+        return of("");
+      }
+      return this.http.head(url).pipe(
+        map(() => url),
+        // HEAD failed: the file is not cached
+        catchError(() => of(""))
+      );
     }));
 
-
   }
-
 
   public getNVCLTSGDownload(serviceUrl: string, datasetId: string, downloadEmail: string) {
     let httpParams = new HttpParams();
@@ -293,7 +295,7 @@ export class NVCLService {
 
     return this.http.get(environment.portalBaseUrl + 'getNVCL2_0_TsgJobsByBoreholeId.do', {
       params: httpParams
-    }).pipe(map(response => {
+    }).pipe(map((response: any) => {
       if (response['success'] === true) {
         return response['data'];
       } else {

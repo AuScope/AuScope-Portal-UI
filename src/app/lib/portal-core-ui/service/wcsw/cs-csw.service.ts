@@ -1,4 +1,5 @@
 import { Injectable, inject } from '@angular/core';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { LayerModel } from '../../model/data/layer.model';
 import { OnlineResourceModel } from '../../model/data/onlineresource.model';
 import { LayerHandlerService } from '../cswrecords/layer-handler.service';
@@ -25,24 +26,24 @@ export class CsCSWService {
   private layerHandlerService = inject(LayerHandlerService);
   private renderStatusService = inject(RenderStatusService);
   private mapsManagerService = inject(MapsManagerService);
+  private snackBar = inject(MatSnackBar);
 
 
   // VT in the event we cannot find a suitable renderer, we default to csw. we need to store the layers that have been rendered
   // so that the querier will be able to know which layer have been rendered as csw
   public static cswDiscoveryRendered = [];
 
-  private map: AcMapComponent = null;
+  private map: AcMapComponent | undefined = undefined;
   private viewer: any = null;
-
 
   /**
    * rmLayer - remove layer from map
    * @param layer layer to be removed
    */
-  public rmLayer(layer) {
+  public rmLayer(layer: any) {
     if (!this.map) {
       this.map = this.mapsManagerService.getMap();
-      this.viewer = this.map.getCesiumViewer();
+      this.viewer = this.map?.getCesiumViewer();
     }
     for (const entity of layer.csLayers) {
       this.viewer.entities.remove(entity);
@@ -56,7 +57,7 @@ export class CsCSWService {
    * @param layer the LayerModel
    * @param opacity value from 0.0 to 1.0
    */
-  public setLayerOpacity(layer, opacity: number) {
+  public setLayerOpacity(layer: any, opacity: number) {
     for (const entity of layer.csLayers) {
       if (entity.rectangle) {
         entity.rectangle.material = new ColorMaterialProperty(Color.fromAlpha(POLYGON_COLOUR, opacity * POLYGON_ALPHA));
@@ -94,7 +95,7 @@ export class CsCSWService {
    * @param name - name to be put on label
    * @param bbox - bounding box object; members: westBoundLongitude, southBoundLatitude, eastBoundLongitude, northBoundLatitude
    */
-  private addPolygon(name, bbox): Entity {
+  private addPolygon(name: any, bbox: any): Entity {
     return this.viewer.entities.add({
       name: name,
       rectangle: {
@@ -115,11 +116,14 @@ export class CsCSWService {
   /**
    * Add the CSW layer
    * @param layer the layer to add to the map
+   * @return true if CSW record added to map,currently will only return false if
+   *         there is an issue with coordinates order
    */
-  public addLayer(layer: LayerModel): void {
+  public addLayer(layer: LayerModel): boolean {
+    let layerAdded = false;
     const cswRecords = this.layerHandlerService.getCSWRecord(layer);
     this.map = this.mapsManagerService.getMap();
-    this.viewer = this.map.getCesiumViewer();
+    this.viewer = this.map?.getCesiumViewer();
 
     const onlineResource = new OnlineResourceModel();
     onlineResource.url = 'Rendering from csw records';
@@ -142,16 +146,27 @@ export class CsCSWService {
           } else {
             // Render polygon same size as CSW record's bounding box, but first check that coords aren't reversed
             if ((geoEl.westBoundLongitude > geoEl.eastBoundLongitude) || (geoEl.northBoundLatitude < geoEl.southBoundLatitude)) {
-              console.warn("Cannot add layer", cswRecord.name, " - BBOX coords are not in correct north > south or east > west order");
+              const snackBarMessage =
+                `Cannot add layer ${cswRecord.name} - BBOX coords are not in correct north > south or east > west order`;
+              const snackBarRef = this.snackBar.open(snackBarMessage, 'Close', {
+                horizontalPosition: 'center',
+                verticalPosition: 'top'
+              });
+              snackBarRef.onAction().subscribe(() => {
+                snackBarRef.dismiss();
+              })
               continue;
             }
             layer.csLayers.push(this.addPolygon(cswRecord.name, geoEl));
+            layerAdded = true;
           }
           layer.csLayers.push(this.addLabel(cswRecord.name, geoEl.eastBoundLongitude, geoEl.northBoundLatitude));
+          layerAdded = true;
         }
       }
     }
     this.renderStatusService.updateComplete(layer, onlineResource);
+    return layerAdded;
   }
 
 }

@@ -3,13 +3,14 @@ import { CSWRecordModel } from '../../../../lib/portal-core-ui/model/data/cswrec
 import { LayerModel } from '../../../../lib/portal-core-ui/model/data/layer.model';
 import { OnlineResourceModel } from '../../../../lib/portal-core-ui/model/data/onlineresource.model';
 import { UtilitiesService } from '../../../../lib/portal-core-ui/utility/utilities.service';
-import { FilterService, LayerTimes } from 'app/services/filter/filter.service';
-import { LayerManagerService } from 'app/services/ui/layer-manager.service';
-import { LayerHandlerService } from 'app/lib/portal-core-ui/service/cswrecords/layer-handler.service';
-import { environment } from 'environments/environment';
-import { config } from 'environments/config';
+import { FilterService, LayerTimes } from '../../../../services/filter/filter.service';
+import { LayerManagerService } from '../../../../services/ui/layer-manager.service';
+import { LayerHandlerService } from '../../../../lib/portal-core-ui/service/cswrecords/layer-handler.service';
+import { environment } from '../../../../../environments/environment';
+import { config } from '../../../../../environments/config';
 import { ResourceType } from '../../../../lib/portal-core-ui/utility/constants.service';
 import { take } from 'rxjs/operators';
+import { UILayerModelService } from '../../../../services/ui/uilayer-model.service';
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-function-type
 declare let rudderanalytics: any;
@@ -25,17 +26,18 @@ export class InfoPanelSubComponent implements OnInit, OnChanges {
     private filterService = inject(FilterService);
     private layerManagerService = inject(LayerManagerService);
     private layerHandlerService = inject(LayerHandlerService);
+    private uiLayerModelService = inject(UILayerModelService);
 
-    @Input() cswRecord: CSWRecordModel;
-    @Input() layer: LayerModel;
-    @Input() expanded: boolean;
+    @Input() cswRecord!: CSWRecordModel;
+    @Input() layer!: LayerModel;
+    @Input() expanded!: boolean;
     @Input() showRecordAddButton = true;
     @Output() layerAdded = new EventEmitter<void>();
 
     // These store the URL of the WMS preview, outline of Australia and legend
-    wmsUrl: string;
-    outlineUrl: string;
-    legendUrl: string;
+    wmsUrl!: string;
+    outlineUrl!: string;
+    legendUrl!: string;
     // Have preview/legend loaded
     wmsLoaded = false;
     legendLoaded = false;
@@ -44,19 +46,19 @@ export class InfoPanelSubComponent implements OnInit, OnChanges {
     publicationYear: string = "NaN";
 
     // URL used in the citation
-    citeURL: string;
+    citeURL!: string;
 
     // Accessed date in citation
-    accessedDate: string;
+    accessedDate!: string;
 
     // Distributors in citation
-    distributor: string
+    distributor!: string
 
     // Saves the DOI reference
-    DOIname: string;
+    DOIname!: string;
 
     // Citable - some layers do not provide enough information to be citable
-    citable: boolean;
+    citable!: boolean;
 
     // A regexp to catch customer service/enquiries names
     regex: RegExp = new RegExp("enquiries|service|customer|infocentre", "i");
@@ -66,12 +68,13 @@ export class InfoPanelSubComponent implements OnInit, OnChanges {
      * @param constraints string array of contraints
      * @return string constraints in string format
      */
-    public selectConstraints(capabilityRecords, cswConstraints: string[]) {
+    public selectConstraints(capabilityRecords: any, cswConstraints: string[]): string {
         if (capabilityRecords && capabilityRecords.length > 0 && capabilityRecords[0].accessConstraints && capabilityRecords[0].accessConstraints.length > 0) {
             return this.cleanConstraints(capabilityRecords[0].accessConstraints);
         } else if (cswConstraints) {
             return this.cleanConstraints(cswConstraints);
         }
+        return '';
     }
 
     /**
@@ -100,7 +103,11 @@ export class InfoPanelSubComponent implements OnInit, OnChanges {
      * @returns true if OnlineResource is of type WMS, WFS, WCS or CSW
      */
     public isGetCapabilitiesType(onlineResource: OnlineResourceModel): boolean {
-        return onlineResource.type === ResourceType.WMS || onlineResource.type === ResourceType.WFS || onlineResource.type === ResourceType.WCS || onlineResource.type === ResourceType.CSW;
+        return onlineResource.type === ResourceType.WMS ||
+               onlineResource.type === ResourceType.WMTS ||
+               onlineResource.type === ResourceType.WFS ||
+               onlineResource.type === ResourceType.WCS ||
+               onlineResource.type === ResourceType.CSW;
     }
 
     /**
@@ -117,30 +124,35 @@ export class InfoPanelSubComponent implements OnInit, OnChanges {
     }
 
     /**
-     * Create a WMS/WFS/WCS/CSW GetCapabilities URL from the provided OnlineResource
+     * Create a WMS/WMTS/WFS/WCS/CSW GetCapabilities URL from the provided OnlineResource
      *
      * @param onlineResource the OnlineResourceModel
      * @returns a WMS, WFS or WCS GetCapabilities URL as a string
      */
     public onlineResourceGetCapabilitiesUrl(onlineResource: OnlineResourceModel): string {
-        // Determine base path, append mandatory service and request parameters
-        const paramIndex = onlineResource.url.indexOf('?');
-        let path = paramIndex !== -1 ? onlineResource.url.substring(0, onlineResource.url.indexOf('?')) : onlineResource.url;
-        path += '?service=' + onlineResource.type + '&request=GetCapabilities';
-        // Apend any other non-service or request parameters to path
-        if (paramIndex !== -1 && onlineResource.url.length > paramIndex + 1) {
-            const paramString = onlineResource.url.substring(paramIndex + 1, onlineResource.url.length);
-            const paramArray = paramString.split('&');
-            for (const keyValueString of paramArray) {
-                const keyValue = keyValueString.split('=');
-                if (keyValue.length === 2) {
-                    if (keyValue[0].toLowerCase() !== 'service' && keyValue[0].toLowerCase() !== 'request') {
-                        path += '&' + keyValue[0] + '=' + keyValue[1];
-                    }
-                }
-            }
+        // A lot of WMTS services provide a GetCapabilities URL in the WMTSResourceModel, so use that if available
+        if (onlineResource.type === ResourceType.WMTS && onlineResource.wmts?.wmtsCapabilitiesUrl) {
+            return onlineResource.wmts.wmtsCapabilitiesUrl;
+        } else {
+          // Determine base path, append mandatory service and request parameters
+          const paramIndex = onlineResource.url.indexOf('?');
+          let path = paramIndex !== -1 ? onlineResource.url.substring(0, onlineResource.url.indexOf('?')) : onlineResource.url;
+          path += '?service=' + onlineResource.type + '&request=GetCapabilities';
+          // Apend any other non-service or request parameters to path
+          if (paramIndex !== -1 && onlineResource.url.length > paramIndex + 1) {
+              const paramString = onlineResource.url.substring(paramIndex + 1, onlineResource.url.length);
+              const paramArray = paramString.split('&');
+              for (const keyValueString of paramArray) {
+                  const keyValue = keyValueString.split('=');
+                  if (keyValue.length === 2) {
+                      if (keyValue[0].toLowerCase() !== 'service' && keyValue[0].toLowerCase() !== 'request') {
+                          path += '&' + keyValue[0] + '=' + keyValue[1];
+                      }
+                  }
+              }
+          }
+          return path;
         }
-        return path;
     }
 
     /**
@@ -169,7 +181,7 @@ export class InfoPanelSubComponent implements OnInit, OnChanges {
         }
 
         for (const selectedFilter of optionalFilters) {
-            const existingFilter = layerOptionalFilters.find(filter => filter.label === selectedFilter.label);
+            const existingFilter = layerOptionalFilters.find((filter: any) => filter.label === selectedFilter.label);
             if (existingFilter) {
                 existingFilter.value = selectedFilter.value;
                 existingFilter.added = true;
@@ -185,11 +197,39 @@ export class InfoPanelSubComponent implements OnInit, OnChanges {
     }
 
     /**
+     * Whether to show Add button for this individual record
+     *
+     * @returns true if showRecordAddButton is true AND the record has at least one
+     *          online resource of type WMS, WMTS or WFS. False otherwise.
+     */
+    public showAddButton(): boolean {
+      if (
+        this.showRecordAddButton &&
+        this.cswRecord.onlineResources?.some(resource =>
+          resource.type === ResourceType.WMS ||
+          resource.type === ResourceType.WMTS ||
+          resource.type === ResourceType.WFS)) {
+        return true;
+      }
+      return false;
+    }
+
+    /**
+     * Is this layer added to the map?
+     *
+     * @param layer LayerModel for layer
+     * @returns true if this layer has been added to the map
+     */
+    public isLayerAdded(layer: LayerModel) {
+      return this.uiLayerModelService.isLayerAdded(layer.id);
+    }
+
+    /**
      * Build an OPTIONAL.PROVIDER filter selecting only the provider for this record
      */
     private buildProviderFilterForRecord(): any {
         const providerFilterTemplate = this.layer?.filterCollection?.optionalFilters?.find(
-            filter => filter.type === 'OPTIONAL.PROVIDER'
+            (filter: any) => filter.type === 'OPTIONAL.PROVIDER'
         );
         if (!providerFilterTemplate) {
             return null;
@@ -206,7 +246,7 @@ export class InfoPanelSubComponent implements OnInit, OnChanges {
             return null;
         }
 
-        const providerValue = {};
+        const providerValue: any = {};
         if (providerFilterTemplate.value) {
             for (const providerKey in providerFilterTemplate.value) {
                 providerValue[providerKey] = false;
@@ -255,7 +295,6 @@ export class InfoPanelSubComponent implements OnInit, OnChanges {
         } else {
             // Citation using catalogue URL is a second best solution
             this.citeURL = this.cswRecord.recordInfoUrl;
-
         }
         this.DOIname = '';
         let usesNCI = false;
@@ -310,7 +349,6 @@ export class InfoPanelSubComponent implements OnInit, OnChanges {
     }
 
     ngOnInit(): void {
-
         // Assemble data fields for citation
         this.processCitation();
 
@@ -322,10 +360,18 @@ export class InfoPanelSubComponent implements OnInit, OnChanges {
         // We subscribe to the layer times even though it may not be required, but if it is we'll update
         // the WMS urls after the times have been loaded
         this.filterService.getLayerTimesBS(this.layer.id).subscribe(layerTimes => {
+            // check the layer for a legendUrl property
+            if (this.layer.capabilityRecords && this.layer.capabilityRecords.length > 0) {
+              this.layer.capabilityRecords[0]?.layers?.forEach((l: any) => {
+                  if (this.layer.id === l.name) {
+                      this.legendUrl = l.legendUrl;
+                  }
+              });
+            }
             const wmsOnlineResource = this.cswRecord.onlineResources.find(r => r.type.toLowerCase() === 'wms');
-            //if (!this.layer.previewImg) {
-            if (wmsOnlineResource) {
-                const params = 'SERVICE=WMS&REQUEST=GetLegendGraphic&VERSION=1.1.1&FORMAT=image/png'
+            // legendSupport is only set for layers added via GetCapabilities
+            if (wmsOnlineResource && this.cswRecord.legendSupport !== false) {
+               const params = 'SERVICE=WMS&REQUEST=GetLegendGraphic&VERSION=1.1.1&FORMAT=image/png'
                     + '&LAYER=' + wmsOnlineResource.name + '&LAYERS=' + wmsOnlineResource.name
                     + '&LEGEND_OPTIONS=forceLabels:on;minSymbolSize:16';
                 this.legendUrl = UtilitiesService.addUrlParameters(UtilitiesService.rmParamURL(wmsOnlineResource.url), params);
@@ -336,7 +382,6 @@ export class InfoPanelSubComponent implements OnInit, OnChanges {
                     this.legendUrl = this.layer.legendImg;
                 }
             }
-            //}
 
             // Gather up BBOX coordinates to calculate the centre and envelope. Use a copy of coords so they don't stay modified for the main map
             const bbox = { ...this.cswRecord.geographicElements[0] };
@@ -356,7 +401,7 @@ export class InfoPanelSubComponent implements OnInit, OnChanges {
                 bbox.northBoundLatitude = -5;
             }
 
-            // Gather up lists of information URLs
+            // Gather up lists of information URLs. The WMS preview only requires a WMS online resource.
             if (wmsOnlineResource) {
                 let params = 'SERVICE=WMS&REQUEST=GetMap&VERSION=1.1.1&STYLES=&FORMAT=image/png&BGCOLOR=0xFFFFFF&TRANSPARENT=TRUE&LAYERS='
                     + encodeURIComponent(wmsOnlineResource.name) + '&SRS=EPSG:4326&BBOX=' + bbox.westBoundLongitude + ',' + bbox.southBoundLatitude
@@ -378,7 +423,8 @@ export class InfoPanelSubComponent implements OnInit, OnChanges {
                     this.outlineUrl = "";
                 } else {
                     this.wmsUrl = UtilitiesService.addUrlParameters(UtilitiesService.rmParamURL(wmsOnlineResource.url), params);
-                    this.outlineUrl = "https://research-community.geoanalytics.csiro.au/geoserver/auscope/wms?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&STYLES=&LAYERS=auscope%3AStates-and-Territories&TRANSPARENT=TRUE&SRS=EPSG:4326&FORMAT=image%2Fpng&BBOX=" +
+                    // AUS-4681 We have moved 'https://research-community.geoanalytics.csiro.au/geoserver' to 'https://portal.auscope.org.au/geoserver/'
+                    this.outlineUrl = environment.geoserverUrl + "auscope/wms?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&STYLES=&LAYERS=auscope%3AStates-and-Territories&TRANSPARENT=TRUE&SRS=EPSG:4326&FORMAT=image%2Fpng&BBOX=" +
                         + bbox.westBoundLongitude + ',' + bbox.southBoundLatitude
                         + ',' + bbox.eastBoundLongitude + ',' + bbox.northBoundLatitude + "&WIDTH=400&HEIGHT=400";
                 }
@@ -421,7 +467,7 @@ export class InfoPanelSubComponent implements OnInit, OnChanges {
             this.wmsUrl = environment.portalBaseUrl + 'getViaProxy.do?usewhitelist=false&usepostafterproxy=true&url=' + this.wmsUrl;
             (event.target as HTMLImageElement).src = this.wmsUrl;
         } else {
-            (event.target as HTMLImageElement).parentElement.style.display = 'none';
+            (event.target as HTMLImageElement).parentElement?.style.setProperty('display', 'none');
         }
     }
 
@@ -436,7 +482,7 @@ export class InfoPanelSubComponent implements OnInit, OnChanges {
             this.legendUrl = environment.portalBaseUrl + 'getViaProxy.do?usewhitelist=false&usepostafterproxy=true&url=' + this.legendUrl;
             (event.target as HTMLImageElement).src = this.legendUrl;
         } else {
-            (event.target as HTMLImageElement).parentElement.parentElement.style.display = 'none';
+            (event.target as HTMLImageElement).parentElement?.parentElement?.style.setProperty('display', 'none');
         }
     }
 
