@@ -266,6 +266,10 @@ export class CsMapService {
     if (!layer.csLayers) {
       layer.csLayers = [];
     }
+    const uiLayerModel = this.uiLayerModelService.getUILayerModel(layer.id);
+    if (uiLayerModel) {
+      param['_opacity'] = uiLayerModel.opacity / 100.0;
+    }
     // Remove layer if already present
     if (this.layerExists(layer.id)) {
       this.removeLayer(layer);
@@ -327,7 +331,11 @@ export class CsMapService {
     } else {
       throw new Error('No Suitable service found');
     }
-
+    if (uiLayerModel &&
+        !UtilitiesService.layerContainsResourceType(layer, ResourceType.WMS) &&
+        UtilitiesService.layerContainsBboxGeographicElement(layer)) {
+      this.csCSWService.setLayerOpacity(layer, uiLayerModel.opacity / 100.0);
+    }
     // Zoom to initialBBox if one has been set
     if (layer["geojson"]) {
       if (layer["geojson"]["bbox"]) {
