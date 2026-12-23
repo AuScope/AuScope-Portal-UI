@@ -266,39 +266,55 @@ export class CsMapService {
     if (!layer.csLayers) {
       layer.csLayers = [];
     }
+    const uiLayerModel = this.uiLayerModelService.getUILayerModel(layer.id);
+    if (uiLayerModel) {
+      param['_opacity'] = uiLayerModel.opacity / 100.0;
+    }
+    const existingLayerIndex = this.layerModelList.findIndex(existingLayer => existingLayer.id === layer.id);
+    if (existingLayerIndex !== -1 && UtilitiesService.layerContainsResourceType(layer, ResourceType.WMS)) {
+      const existingLayer = this.layerModelList[existingLayerIndex];
+      const imageryIndices = existingLayer.csLayers
+        .map(csLayer => this.mapsManagerService.getMap()?.getCesiumViewer().imageryLayers.indexOf(csLayer))
+        .filter(index => index !== undefined && index >= 0);
+      if (imageryIndices.length > 0) {
+        param['_imageryIndex'] = Math.min(...imageryIndices);
+        param['_imageryIndexCursor'] = param['_imageryIndex'];
+      }
+    }
+
     // Remove layer if already present
-    if (this.layerExists(layer.id)) {
+    if (existingLayerIndex !== -1) {
       this.removeLayer(layer);
     }
     // Add layer depending on type
     if (UtilitiesService.layerContainsResourceType(layer, ResourceType.WMS)) {
       // Add a WMS layer to map
       this.csWMSService.addLayer(layer, param);
-      this.cacheLayerModelList(layer);
+      this.cacheLayerModelList(layer, existingLayerIndex);
     } else if (UtilitiesService.layerContainsResourceType(layer, ResourceType.WMTS)) {
       // Add a WMTS layer to map
       this.csWMTSService.addLayer(layer);
-      this.cacheLayerModelList(layer);
+      this.cacheLayerModelList(layer, existingLayerIndex);
     } else if (UtilitiesService.layerContainsResourceType(layer, ResourceType.IRIS)) {
       // Add an IRIS layer
       this.csIrisService.addLayer(layer, param);
-      this.cacheLayerModelList(layer);
+      this.cacheLayerModelList(layer, existingLayerIndex);
     } else if (UtilitiesService.layerContainsResourceType(layer, ResourceType.VMF)) {
       // Add a GeoJSON layer to map
       this.csVMFService.addLayer(layer, param);
-      this.cacheLayerModelList(layer);
+      this.cacheLayerModelList(layer, existingLayerIndex);
     } else if (UtilitiesService.layerContainsResourceType(layer, ResourceType.KMZ)) {
       // Add a KMZ layer to map
       this.csKMLService.addLayer(layer, param);
-      this.cacheLayerModelList(layer);
+      this.cacheLayerModelList(layer, existingLayerIndex);
     } else if (UtilitiesService.layerContainsResourceType(layer, ResourceType.KML)) {
       // Add a KML layer to map
       this.csKMLService.addLayer(layer, param);
-      this.cacheLayerModelList(layer);
+      this.cacheLayerModelList(layer, existingLayerIndex);
     } else if (UtilitiesService.layerContainsResourceType(layer, ResourceType.GEOJSON)) {
       // Add a GeoJson layer to map
       this.csGeoJsonService.addLayer(layer, param);
-      this.cacheLayerModelList(layer);
+      this.cacheLayerModelList(layer, existingLayerIndex);
     }
     // Stu: be sure to leave whole blocks commented out until implemented or records with these resources will
     //      fire before hitting the catch-all CSW element below which should always remain the last in the chain
@@ -323,11 +339,15 @@ export class CsMapService {
         this.uiLayerModelService.removeUILayerModel(layer.id);
         return false;
       }
-      this.cacheLayerModelList(layer);
+      this.cacheLayerModelList(layer, existingLayerIndex);
     } else {
       throw new Error('No Suitable service found');
     }
-
+    if (uiLayerModel &&
+        !UtilitiesService.layerContainsResourceType(layer, ResourceType.WMS) &&
+        UtilitiesService.layerContainsBboxGeographicElement(layer)) {
+      this.csCSWService.setLayerOpacity(layer, uiLayerModel.opacity / 100.0);
+    }
     // Zoom to initialBBox if one has been set
     if (layer["geojson"]) {
       if (layer["geojson"]["bbox"]) {
@@ -355,12 +375,14 @@ export class CsMapService {
    * Add new layer to layer model list
    * @param layer layer
    */
-  private cacheLayerModelList(layer: LayerModel) {
+  private cacheLayerModelList(layer: LayerModel, insertionIndex = -1) {
     const existingLayerIndex = this.layerModelList.findIndex(l => l.id === layer.id);
-    if (existingLayerIndex === -1) {
-      this.layerModelList.push(layer);
-    } else {
+    if (existingLayerIndex !== -1) {
       this.layerModelList[existingLayerIndex] = layer;
+    } else if (insertionIndex >= 0) {
+      this.layerModelList.splice(Math.min(insertionIndex, this.layerModelList.length), 0, layer);
+    } else {
+      this.layerModelList.push(layer);
     }
     this.addLayerSubject.next(layer);
   }

@@ -424,7 +424,15 @@ export class CsWMSService {
             // after adding the layer to the map.
           }
           // Perform add layer request
-          layer.csLayers.push(this.addCesiumLayer(layer, wmsOnlineResource, params, usePost, lonlatextent));
+          let imageryIndex: number | undefined;
+          if (typeof param['_imageryIndexCursor'] === 'number') {
+            imageryIndex = param['_imageryIndexCursor'];
+            param['_imageryIndexCursor']++;
+          }
+          const imageryLayer = this.addCesiumLayer(layer, wmsOnlineResource, params, usePost, lonlatextent, param['_opacity'], imageryIndex);
+          if (imageryLayer) {
+            layer.csLayers.push(imageryLayer);
+          }
           layer.sldBody = sldBody;
           if (!layer.sldBodyByResource) {
             layer.sldBodyByResource = {};
@@ -459,7 +467,8 @@ export class CsWMSService {
    * @param lonlatextent longitude latitude extent of the layer as an array [west,south,east,north]
    * @returns the new CesiumJS ImageryLayer object
    */
-  private addCesiumLayer(layer: LayerModel, wmsOnlineResource: OnlineResourceModel, params: any, usePost: boolean, lonlatextent: any)
+  private addCesiumLayer(layer: LayerModel, wmsOnlineResource: OnlineResourceModel, params: any, usePost: boolean, lonlatextent: any,
+                          opacity?: number, imageryIndex?: number)
             : ImageryLayer | undefined {
     const map = this.mapsManagerService.getMap();
     if (!map) {
@@ -631,7 +640,14 @@ export class CsWMSService {
       const errorPayload = new ErrorPayload(this, layer);
 
       wmsImagProv.errorEvent.addEventListener((evt: any) => errorPayload.errorEvent(evt), errorPayload);
-      return viewer.imageryLayers.addImageryProvider(wmsImagProv);
+      const insertionIndex = typeof imageryIndex === 'number'
+        ? Math.min(imageryIndex, viewer.imageryLayers.length)
+        : undefined;
+      const imageryLayer = viewer.imageryLayers.addImageryProvider(wmsImagProv, insertionIndex);
+      if (typeof opacity === 'number') {
+        imageryLayer.alpha = opacity;
+      }
+      return imageryLayer;
     }
     return undefined;
   }
