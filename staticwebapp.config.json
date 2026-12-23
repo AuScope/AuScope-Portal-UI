@@ -15,5 +15,15 @@
   },
   "platform": {
     "apiRuntime": "node:24"
+  },
+  "networking": {
+    "allowedIpRanges": [
+      "AzureFrontDoor.Backend"
+    ]
+  },
+  "forwardingGateway": {
+    "requiredHeaders": {
+      "X-Azure-FDID": "e2a9df33-6477-429a-a921-ab2f516a40cb"
+    }
   }
 }
